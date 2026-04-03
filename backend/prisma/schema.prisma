@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobType {
+  image_processing
+  csv_analysis
+  report_generation
+}
+
+enum JobStatus {
+  queued
+  processing
+  completed
+  failed
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  job_type    JobType
+  status      JobStatus @default(queued)
+  payload     Json
+  result_url  String?
+  worker_id   String?
+  retry_count Int       @default(0)
+  progress    Int       @default(0)
+  duration_ms Int?
+  in_dlq      Boolean   @default(false)
+  dlq_reason  String?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  logs        JobLog[]
+
+  @@index([status])
+  @@index([created_at])
+  @@map("jobs")
+}
+
+model JobLog {
+  id        String   @id @default(cuid())
+  job_id    String
+  level     String   @default("info")
+  message   String
+  timestamp DateTime @default(now())
+
+  job Job @relation(fields: [job_id], references: [id], onDelete: Cascade)
+
+  @@index([job_id])
+  @@map("job_logs")
+}
+
+model WorkerNode {
+  id             String   @id
+  status         String   @default("idle")
+  jobs_processed Int      @default(0)
+  cpu_usage      Float    @default(0)
+  memory_used    Float    @default(0)
+  memory_total   Float    @default(8)
+  last_heartbeat DateTime @default(now())
+  created_at     DateTime @default(now())
+
+  @@map("worker_nodes")
+}
